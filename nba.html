@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NBA Opportunities & Matchup Explorer</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #192232;
+      --border: #263248;
+      --text: #eef2f8;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --accent-col: rgba(59, 130, 246, 0.11);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.12);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.12);
+      --amber: #f59e0b;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    /* Metric Columns Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .metric-header h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .metric-key {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Two-column Bottom vs Top Grid inside each Metric */
+    .bt-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .bt-col-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .bt-col-title.bottom {
+      background: var(--red-soft);
+      color: #fca5a5;
+    }
+
+    .bt-col-title.top {
+      background: var(--green-soft);
+      color: #86efac;
+    }
+
+    .team-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .team-drill-btn {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      text-align: left;
+    }
+
+    .team-drill-btn:hover {
+      background: #202c40;
+      border-color: var(--accent);
+    }
+
+    .team-drill-btn.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .team-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .rank-num {
+      font-weight: 800;
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .team-name-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 500;
+    }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 1200px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .modal-close-btn:hover {
+      background: #202c40;
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .drill-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-right: 44px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drill-title-group h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .drill-title-group span {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .matchup-banner {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+
+    .focus-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      white-space: nowrap;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 700;
+    }
+
+    /* Highlighted Focus Column */
+    th.focus-col {
+      background: rgba(59, 130, 246, 0.25);
+      color: #bfdbfe;
+      border-bottom: 2px solid var(--accent);
+    }
+
+    td.focus-col {
+      background: var(--accent-col);
+      color: #eff6ff;
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover td {
+      background: rgba(59, 130, 246, 0.06);
+    }
+
+    tbody tr:hover td.focus-col {
+      background: rgba(59, 130, 246, 0.18);
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty-state {
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>NBA Opportunities &amp; Matchup Explorer</h1>
+        <p>Click any Bottom 5 or Top 5 defense team to find their opponent today and inspect player averages.</p>
+      </div>
+      <span class="badge" id="slate-date-badge">Slate: --</span>
+    </header>
+
+    <div class="section-title">Today's Opportunities (Defense Allowed)</div>
+    <div class="metrics-grid" id="metrics-grid"></div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-overlay" id="drill-modal" onclick="handleBackdropClick(event)">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="drill-title">
+      <button class="modal-close-btn" onclick="closeModal()" aria-label="Close modal">&times;</button>
+
+      <div class="drill-header">
+        <div class="drill-title-group">
+          <h2 id="drill-title">Opponent Player Averages</h2>
+          <span id="drill-meta">Select a team above to view opponent stats</span>
+          <div id="matchup-banner-container"></div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" id="tab-avg3" onclick="switchWindow('avg3')">Last 3</button>
+          <button class="tab-btn" id="tab-avg5" onclick="switchWindow('avg5')">Last 5</button>
+          <button class="tab-btn" id="tab-avg8" onclick="switchWindow('avg8')">Last 8</button>
+        </div>
+      </div>
+
+      <div id="drill-content" style="min-height: 0; display: flex; flex-direction: column;"></div>
+    </div>
+  </div>
+
+  <script>
+    let todayOpportunities = [];
+    let todaySchedule = [];
+    let todayPlayerAverages = [];
+
+    let state = {
+      selectedMetric: null,
+      selectedSide: null, // "btm" | "top"
+      selectedRank: null,
+      selectedTeam: null,
+      opponentTeam: null,
+      gameInfo: null,
+      windowPrefix: "avg3" // "avg3" | "avg5" | "avg8"
+    };
+
+    const METRIC_LABELS = {
+      fieldGoalPctAllowed: "Field Goal % Allowed",
+      threePointFieldGoalPctAllowed: "3-Point FG % Allowed",
+      defensiveReboundsAllowed: "Defensive Rebounds Allowed"
+    };
+
+    // Mapping table: opportunity metric -> player stats column suffix
+    const METRIC_TO_STAT = {
+      defensiveReboundsAllowed: "DREB",
+      fieldGoalPctAllowed: "FGM",
+      threePointFieldGoalPctAllowed: "TPM",
+      totalReboundsAllowed: "REB",
+      stealsAllowed: "STL",
+      blocksAllowed: "BLK",
+      turnoversAllowed: "TO",
+      assistsAllowed: "AST",
+    };
+
+    const PLAYER_COLUMNS = [
+      { key: "MIN", label: "MIN" },
+      { key: "PTS", label: "PTS", bold: true },
+      { key: "REB", label: "REB" },
+      { key: "AST", label: "AST" },
+      { key: "FGM", label: "FGM" },
+      { key: "TPM", label: "3PM" },
+      { key: "FTM", label: "FTM" },
+      { key: "OREB", label: "OREB" },
+      { key: "DREB", label: "DREB" },
+      { key: "STL", label: "STL" },
+      { key: "BLK", label: "BLK" },
+      { key: "TO", label: "TO" },
+      { key: "PF", label: "PF" },
+      { key: "PLUS_MINUS", label: "+/-" }
+    ];
+
+    async function init() {
+      try {
+        const [oppRes, schedRes, avgRes] = await Promise.all([
+          fetch("./today_opportunities.json"),
+          fetch("./today_schedule.json"),
+          fetch("./today_player_averages.json")
+        ]);
+
+        if (!oppRes.ok || !schedRes.ok || !avgRes.ok) {
+          throw new Error("One or more JSON files failed to load.");
+        }
+
+        const [oppData, schedData, avgData] = await Promise.all([
+          oppRes.json(),
+          schedRes.json(),
+          avgRes.json()
+        ]);
+
+        todayOpportunities = Array.isArray(oppData) ? oppData : [oppData];
+        todaySchedule = Array.isArray(schedData) ? schedData : [schedData];
+        todayPlayerAverages = Array.isArray(avgData) ? avgData : [avgData];
+
+        if (todayOpportunities.length && todayOpportunities[0].game_date) {
+          document.getElementById("slate-date-badge").textContent = `Slate: ${todayOpportunities[0].game_date}`;
+        }
+
+        renderOpportunities();
+      } catch (err) {
+        console.error("Failed to initialize dashboard:", err);
+        document.getElementById("metrics-grid").innerHTML = `
+          <div class="empty-state">
+            Could not load JSON files (<code>today_opportunities.json</code>, <code>today_schedule.json</code>,
+            <code>today_player_averages.json</code>). If opening via <code>file://</code>, run a local server
+            such as <code>python -m http.server</code> or VS Code Live Server.
+          </div>
+        `;
+      }
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/'/g, "\\'");
+    }
+
+    function formatUtcTime(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso || "";
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+    }
+
+    function fmtDec1(val) {
+      if (val === undefined || val === null || val === "") return "-";
+      const num = Number(val);
+      if (Number.isNaN(num)) return "-";
+      return num.toFixed(1);
+    }
+
+    function renderOpportunities() {
+      const grid = document.getElementById("metrics-grid");
+
+      if (!todayOpportunities.length) {
+        grid.innerHTML = `<div class="empty-state">No opportunities found for today.</div>`;
+        return;
+      }
+
+      grid.innerHTML = todayOpportunities.map((item) => {
+        const label = METRIC_LABELS[item.metric] || item.metric;
+
+        const btmRows = [1, 2, 3, 4, 5].map((n) => {
+          const team = item[`btm_${n}_team_allowed`];
+          if (!team) return "";
+          const isSelected =
+            state.selectedMetric === item.metric &&
+            state.selectedSide === "btm" &&
+            state.selectedRank === n &&
+            state.selectedTeam === team;
+
+          return `
+            <button
+              class="team-drill-btn ${isSelected ? "selected" : ""}"
+              onclick="selectOpportunityTeam('${escapeJs(item.metric)}', 'btm', ${n}, '${escapeJs(team)}')"
+              title="Click to see ${team}'s opponent today"
+            >
+              <span class="team-info">
+                <span class="rank-num">#${n}</span>
+                <span class="team-name-text">${team}</span>
+              </span>
+            </button>
+          `;
+        }).join("");
+
+        const topRows = [1, 2, 3, 4, 5].map((n) => {
+          const team = item[`top_${n}_team_allowed`];
+          if (!team) return "";
+          const isSelected =
+            state.selectedMetric === item.metric &&
+            state.selectedSide === "top" &&
+            state.selectedRank === n &&
+            state.selectedTeam === team;
+
+          return `
+            <button
+              class="team-drill-btn ${isSelected ? "selected" : ""}"
+              onclick="selectOpportunityTeam('${escapeJs(item.metric)}', 'top', ${n}, '${escapeJs(team)}')"
+              title="Click to see ${team}'s opponent today"
+            >
+              <span class="team-info">
+                <span class="rank-num">#${n}</span>
+                <span class="team-name-text">${team}</span>
+              </span>
+            </button>
+          `;
+        }).join("");
+
+        return `
+          <div class="metric-card">
+            <div class="metric-header">
+              <h2>${label}</h2>
+              <span class="metric-key">${item.metric}</span>
+            </div>
+            <div class="bt-grid">
+              <div>
+                <div class="bt-col-title bottom">Bottom 5 Allowed</div>
+                <div class="team-list">${btmRows}</div>
+              </div>
+              <div>
+                <div class="bt-col-title top">Top 5 Allowed</div>
+                <div class="team-list">${topRows}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function findMatchup(teamName) {
+      const normalized = teamName.trim().toLowerCase();
+      return todaySchedule.find(
+        (g) =>
+          (g.away_team_name || "").trim().toLowerCase() === normalized ||
+          (g.home_team_name || "").trim().toLowerCase() === normalized
+      ) || null;
+    }
+
+    function selectOpportunityTeam(metric, side, rank, teamName) {
+      state.selectedMetric = metric;
+      state.selectedSide = side;
+      state.selectedRank = rank;
+      state.selectedTeam = teamName;
+
+      const game = findMatchup(teamName);
+      state.gameInfo = game;
+
+      if (game) {
+        const isAway = (game.away_team_name || "").trim().toLowerCase() === teamName.trim().toLowerCase();
+        state.opponentTeam = isAway ? game.home_team_name : game.away_team_name;
+      } else {
+        state.opponentTeam = null;
+      }
+
+      document.getElementById("drill-modal").classList.add("open");
+      document.body.classList.add("modal-open");
+      renderOpportunities();
+      renderDrillPanel();
+    }
+
+    function closeModal() {
+      document.getElementById("drill-modal").classList.remove("open");
+      document.body.classList.remove("modal-open");
+    }
+
+    function handleBackdropClick(event) {
+      if (event.target.id === "drill-modal") {
+        closeModal();
+      }
+    }
+
+    function switchWindow(prefix) {
+      state.windowPrefix = prefix;
+      document.getElementById("tab-avg3").classList.toggle("active", prefix === "avg3");
+      document.getElementById("tab-avg5").classList.toggle("active", prefix === "avg5");
+      document.getElementById("tab-avg8").classList.toggle("active", prefix === "avg8");
+      renderDrillPanel();
+    }
+
+    function renderDrillPanel() {
+      const titleEl = document.getElementById("drill-title");
+      const metaEl = document.getElementById("drill-meta");
+      const bannerEl = document.getElementById("matchup-banner-container");
+      const contentEl = document.getElementById("drill-content");
+
+      const sideLabel = state.selectedSide === "btm" ? "Bottom" : "Top";
+      const metricLabel = METRIC_LABELS[state.selectedMetric] || state.selectedMetric;
+      const focusStat = METRIC_TO_STAT[state.selectedMetric] || null;
+      const sortStat = focusStat || "MIN";
+
+      if (!state.gameInfo || !state.opponentTeam) {
+        titleEl.textContent = `${state.selectedTeam}`;
+        metaEl.textContent = `${sideLabel} #${state.selectedRank} in ${metricLabel}`;
+        bannerEl.innerHTML = "";
+        contentEl.innerHTML = `
+          <div class="empty-state">
+            No game found for <strong>${state.selectedTeam}</strong> in <code>today_schedule.json</code>.
+          </div>
+        `;
+        return;
+      }
+
+      const g = state.gameInfo;
+      titleEl.textContent = `${state.opponentTeam} Player Averages`;
+      metaEl.textContent = `Facing ${state.selectedTeam} (${sideLabel} #${state.selectedRank} in ${metricLabel})`;
+
+      const focusLabel = focusStat
+        ? `<span class="focus-pill">Sorted by ${focusStat} &#9660;</span>`
+        : `<span class="focus-pill">Sorted by MIN &#9660;</span>`;
+
+      bannerEl.innerHTML = `
+        <div class="matchup-banner">
+          <span>${g.away_team_name} @ ${g.home_team_name}</span>
+          <span>&bull;</span>
+          <span>${formatUtcTime(g.start_time_utc)}</span>
+          <span>&bull;</span>
+          <span>${g.status}</span>
+          ${focusLabel}
+        </div>
+      `;
+
+      const oppNormalized = state.opponentTeam.trim().toLowerCase();
+      const p = state.windowPrefix;
+      const players = todayPlayerAverages
+        .filter((row) => (row.team_name || "").trim().toLowerCase() === oppNormalized)
+        .sort((a, b) => {
+          const primaryDiff = (b[`${p}_${sortStat}`] ?? -Infinity) - (a[`${p}_${sortStat}`] ?? -Infinity);
+          if (primaryDiff !== 0) return primaryDiff;
+          return (b[`${p}_MIN`] ?? -Infinity) - (a[`${p}_MIN`] ?? -Infinity);
+        });
+
+      if (!players.length) {
+        contentEl.innerHTML = `
+          <div class="empty-state">
+            No player averages found for <strong>${state.opponentTeam}</strong> in <code>today_player_averages.json</code>.
+          </div>
+        `;
+        return;
+      }
+
+      const headerCells = PLAYER_COLUMNS.map((col) => {
+        const isFocus = col.key === focusStat;
+        return `<th class="num ${isFocus ? "focus-col" : ""}">${col.label}${isFocus ? " &#9660;" : ""}</th>`;
+      }).join("");
+
+      const bodyRows = players.map((pl) => {
+        const statCells = PLAYER_COLUMNS.map((col) => {
+          const isFocus = col.key === focusStat;
+          const val = fmtDec1(pl[`${p}_${col.key}`]);
+          const inner = col.bold ? `<strong>${val}</strong>` : val;
+          return `<td class="num ${isFocus ? "focus-col" : ""}">${inner}</td>`;
+        }).join("");
+
+        return `
+          <tr>
+            <td><strong>${pl.player_name}</strong></td>
+            <td class="num">${pl.qualifying_games ?? "-"}</td>
+            ${statCells}
+          </tr>
+        `;
+      }).join("");
+
+      contentEl.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th class="num">GP</th>
+                ${headerCells}
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRows}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeModal();
+    });
+
+    document.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
