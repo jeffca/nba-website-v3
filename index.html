@@ -650,7 +650,7 @@
       state.gameInfo = game;
 
       if (game) {
-        const isAway = (game.away_team_name || "").trim().toLowerCase() === teamName.trim().toLowerCase();
+        const isAway = (game.away_team || "").trim().toLowerCase() === teamName.trim().toLowerCase();
         state.opponentTeam = isAway ? game.home_team : game.away_team;
       } else {
         state.opponentTeam = null;
