@@ -461,9 +461,12 @@
     };
 
     const METRIC_LABELS = {
-      fieldGoalPctAllowed: "Field Goal % Allowed",
-      threePointFieldGoalPctAllowed: "3-Point FG % Allowed",
-      defensiveReboundsAllowed: "Defensive Rebounds Allowed"
+      fieldGoalPctAllowed: "FG%",
+      threePointFieldGoalPctAllowed: "3PT%",
+      threePointFieldGoalsMadeAllowed: "3PTM",
+      threePointFieldGoalsAttemptedAllowed: "3PTA",
+      assistsAllowed: "AST",
+      totalReboundsAllowed: "REB"
     };
 
     // Mapping table: opportunity metric -> player stats column suffix
@@ -472,9 +475,9 @@
       fieldGoalPctAllowed: "FGM",
       threePointFieldGoalPctAllowed: "TPM",
       totalReboundsAllowed: "REB",
-      stealsAllowed: "STL",
-      blocksAllowed: "BLK",
-      turnoversAllowed: "TO",
+      // stealsAllowed: "STL",
+      // blocksAllowed: "BLK",
+      // turnoversAllowed: "TO",
       assistsAllowed: "AST",
     };
 
@@ -612,7 +615,6 @@
           <div class="metric-card">
             <div class="metric-header">
               <h2>${label}</h2>
-              <span class="metric-key">${item.metric}</span>
             </div>
             <div class="bt-grid">
               <div>
@@ -633,8 +635,8 @@
       const normalized = teamName.trim().toLowerCase();
       return todaySchedule.find(
         (g) =>
-          (g.away_team_name || "").trim().toLowerCase() === normalized ||
-          (g.home_team_name || "").trim().toLowerCase() === normalized
+          (g.away_team || "").trim().toLowerCase() === normalized ||
+          (g.home_team || "").trim().toLowerCase() === normalized
       ) || null;
     }
 
@@ -649,7 +651,7 @@
 
       if (game) {
         const isAway = (game.away_team_name || "").trim().toLowerCase() === teamName.trim().toLowerCase();
-        state.opponentTeam = isAway ? game.home_team_name : game.away_team_name;
+        state.opponentTeam = isAway ? game.home_team : game.away_team;
       } else {
         state.opponentTeam = null;
       }
@@ -712,7 +714,7 @@
 
       bannerEl.innerHTML = `
         <div class="matchup-banner">
-          <span>${g.away_team_name} @ ${g.home_team_name}</span>
+          <span>${g.away_team} @ ${g.home_team}</span>
           <span>&bull;</span>
           <span>${formatUtcTime(g.start_time_utc)}</span>
           <span>&bull;</span>
